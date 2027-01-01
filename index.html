@@ -30,8 +30,8 @@
     <link rel="preload" as="image" href="assets/hero-model.jpg?v=9" fetchpriority="high">
 
     <link rel="canonical" href="https://delamorabusiness.com/">
-    <link rel="alternate" hreflang="en" href="https://delamorabusiness.com/?lang=en">
-    <link rel="alternate" hreflang="es" href="https://delamorabusiness.com/?lang=es">
+    <link rel="alternate" hreflang="en" href="https://delamorabusiness.com/">
+    <link rel="alternate" hreflang="es" href="https://delamorabusiness.com/es/">
     <link rel="alternate" hreflang="x-default" href="https://delamorabusiness.com/">
 
     <!-- Geo-Targeting San Diego County Local SEO Tags -->
@@ -546,6 +546,7 @@
             border-radius: 9999px;
             cursor: pointer;
             transition: all 0.2s ease;
+            text-decoration: none;
         }
 
         .lang-btn.active {
@@ -2581,6 +2582,7 @@
         .contact-direct-cards {
             display: flex;
             flex-direction: row;
+            flex-wrap: wrap;
             gap: 1rem;
             margin-bottom: 2.5rem;
         }
@@ -3100,9 +3102,9 @@
 
                 <!-- Desktop Language Switcher -->
                 <div class="lang-switcher">
-                    <button type="button" class="lang-btn active" data-lang="en">English</button>
+                    <a href="./" class="lang-btn active" data-lang="en" hreflang="en" lang="en">English</a>
                     <span class="lang-divider">|</span>
-                    <button type="button" class="lang-btn" data-lang="es">Español</button>
+                    <a href="es/" class="lang-btn" data-lang="es" hreflang="es" lang="es">Español</a>
                 </div>
 
                 <!-- Mobile Menu Button -->
@@ -3121,9 +3123,9 @@
             <div class="mobile-top-bar">
                 <span style="font-size:0.85rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.06em;" data-i18n="lang_select_title">Language / Idioma:</span>
                 <div class="lang-switcher">
-                    <button type="button" class="lang-btn active" data-lang="en">English</button>
+                    <a href="./" class="lang-btn active" data-lang="en" hreflang="en" lang="en">English</a>
                     <span class="lang-divider">|</span>
-                    <button type="button" class="lang-btn" data-lang="es">Español</button>
+                    <a href="es/" class="lang-btn" data-lang="es" hreflang="es" lang="es">Español</a>
                 </div>
             </div>
             <ul class="mobile-nav-list">
@@ -3988,7 +3990,7 @@
 
     <!-- Interactive Script & Bilingual Dictionary -->
     <script>
-        // Comprehensive Bilingual i18n Dictionary
+        // Bilingual dictionary. The Spanish page is built from the "es" texts below.
         const translations = {
             en: {
                                 trust_item_1_title: "San Diego County Specialist",
@@ -4404,56 +4406,23 @@
             }
         };
 
-        let currentLang = 'en';
+        // English lives at / and Spanish at /es/, so each has its own address for search engines.
+        // es/index.html is generated from this file: run `node tools/build-es.mjs` after every edit.
+        const currentLang = document.documentElement.lang === 'es' ? 'es' : 'en';
 
-        function setLanguage(lang) {
-            currentLang = lang;
-            localStorage.setItem('dlm_lang', lang);
-            document.documentElement.lang = lang;
-
-            // Update active state on all toggle buttons
-            document.querySelectorAll('.lang-btn').forEach(btn => {
-                btn.classList.toggle('active', btn.dataset.lang === lang);
-            });
-
-            // Update inner text / HTML
-            document.querySelectorAll('[data-i18n]').forEach(el => {
-                const key = el.dataset.i18n;
-                if (translations[lang] && translations[lang][key]) {
-                    el.innerHTML = translations[lang][key];
-                }
-            });
-
-            // Update placeholders
-            document.querySelectorAll('[data-i18n-ph]').forEach(el => {
-                const key = el.dataset.i18nPh;
-                if (translations[lang] && translations[lang][key]) {
-                    el.placeholder = translations[lang][key];
-                }
-            });
-
-            // Update select options
-            document.querySelectorAll('[data-i18n-opt]').forEach(el => {
-                const key = el.dataset.i18nOpt;
-                if (translations[lang] && translations[lang][key]) {
-                    el.textContent = translations[lang][key];
-                }
-            });
-
-        }
-
-        // Language Button Event Listeners
+        // Remember the choice (about.html and 404.html read it) and keep the visitor's place on the page
         document.querySelectorAll('.lang-btn').forEach(btn => {
             btn.addEventListener('click', (e) => {
-                const targetLang = e.currentTarget.dataset.lang;
-                setLanguage(targetLang);
+                localStorage.setItem('dlm_lang', e.currentTarget.dataset.lang);
+                e.currentTarget.hash = window.location.hash;
             });
         });
 
-        // Initialize language from storage or default to English
-        const savedLang = localStorage.getItem('dlm_lang') || 'en';
-        if (savedLang === 'es') {
-            setLanguage('es');
+        if (currentLang === 'es') {
+            localStorage.setItem('dlm_lang', 'es');
+        } else if (localStorage.getItem('dlm_lang') === 'es') {
+            // Returning Spanish visitor, or one coming from the Spanish About page
+            window.location.replace('es/' + window.location.search + window.location.hash);
         }
 
         // Mobile Navigation Toggle
@@ -4504,6 +4473,7 @@
 
             const originalBtnText = submitBtn.textContent;
             submitBtn.disabled = true;
+            feedback.style.display = 'none'; // clear the result of an earlier try
             submitBtn.textContent = currentLang === 'es' ? 'Enviando Solicitud...' : 'Sending Consultation Request...';
 
             // Prepare payload
@@ -4552,7 +4522,6 @@
                     "Business: " + business + "\n" +
                     "Email: " + email + "\n" +
                     "Phone: " + phone + "\n" +
-                    "Plan Preference: " + plan + "\n" +
                     "Services: " + selectedServices.join(", ") + "\n\n" +
                     "Notes:\n" + notes
                 );
@@ -4562,9 +4531,9 @@
                 feedback.style.border = '1.5px solid #DDD6FE';
                 feedback.style.color = '#5B21B6';
                 feedback.innerHTML = `
-                    <strong>${currentLang === 'es' ? '¡Detalles Listos!' : 'Consultation Details Ready!'}</strong><br>
+                    <strong>${currentLang === 'es' ? 'No pudimos enviar su solicitud' : 'Your request did not go through'}</strong><br>
                     <p style="margin: 0.5rem 0 0.75rem; font-size: 0.9rem; color: #475569;">
-                        ${currentLang === 'es' ? 'Haga clic abajo para enviar directamente a' : 'Click below to send directly to'} <strong>Karla@Delamorabusiness.com</strong>:
+                        ${currentLang === 'es' ? 'Sus datos siguen en el formulario. Inténtelo de nuevo, llame al' : 'Your details are still in the form. Try again, call'} <a href="tel:6198005102"><strong>(619) 800-5102</strong></a>${currentLang === 'es' ? ', o envíela por correo a' : ', or email it to'} <strong>Karla@Delamorabusiness.com</strong>:
                     </p>
                     <a href="mailto:Karla@Delamorabusiness.com?subject=${subject}&body=${body}" 
                        class="btn btn-primary" 
