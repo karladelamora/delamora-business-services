@@ -23,11 +23,13 @@ const meta = {
     'og:title': title,
     'og:description': description,
     'og:url': 'https://delamorabusiness.com/es/',
-    'og:image:alt': 'De la Mora Business Services - Condado de San Diego',
+    'og:image': 'https://delamorabusiness.com/assets/share-es.jpg',
+    'og:image:alt': 'De la Mora Business Services: Contabilidad e Inventarios para Negocios en San Diego',
     'og:locale': 'es_US',
     'og:locale:alternate': 'en_US',
     'twitter:title': title,
     'twitter:description': description,
+    'twitter:image': 'https://delamorabusiness.com/assets/share-es.jpg',
 };
 const orgDescription = 'Servicios de contabilidad, administración de inventarios, diseño de control interno y asesoría de negocios para pequeñas y medianas empresas del Condado de San Diego, California.';
 const faq = [
