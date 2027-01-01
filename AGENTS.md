@@ -8,6 +8,7 @@
 
 ## Page Structure & Status
 - **Live Page (`index.html`)**: Production live website with full services, pricing tiers, action plan, contact form, local SEO, Schema.org markup, Core Web Vitals image dimension optimization, and Google Tag (`GTM-MD4ZM8XW`).
+- **Spanish Home Page (`es/index.html`)**: Served at `/es/`. Generated from `index.html`, never edited by hand. After every change to `index.html` (either language), run `node tools/build-es.mjs` and commit both files. Visible Spanish text lives in the `es` dictionary in `index.html`; Spanish search titles, descriptions and FAQ live in `tools/build-es.mjs`.
 - **About Page (`about.html`)**: In-depth about page detailing Karla De La Mora's 20+ year background, methodology, and Deloitte consulting partnership.
 - **Error Page (`404.html`)**: Branded bilingual 404 page redirecting lost traffic back to core services and free consultation.
 - **Staging / Test Page (`test.html`)**: Working staging draft for experimenting with new features before pushing to `index.html`.
