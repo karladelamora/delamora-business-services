@@ -4,8 +4,9 @@ import { HttpError, fail, now, uuid, check, today, pacific, addDays, rateLimit, 
 import { authRoutes, loadSession, makeLink } from './auth.js';
 import { notify, notifyAdmins, notifyUpload, notificationStatement, audit } from './notify.js';
 import { cleanInvoice } from './invoices.js';
+import { signatureRoutes } from './signatures.js';
 
-export const CATEGORIES = ['bank_statement', 'credit_card', 'receipts', 'sales', 'payroll', 'bills', 'inventory', 'loan', 'tax', 'report', 'other'];
+export const CATEGORIES = ['bank_statement', 'credit_card', 'receipts', 'sales', 'payroll', 'bills', 'inventory', 'loan', 'tax', 'report', 'agreement', 'other'];
 const MAX_FILE = 25 * 1024 * 1024;
 const MAX_STORAGE = 9e9; // stays inside R2's free 10 GB; the test copy has its own small share (STORAGE_LIMIT)
 
@@ -36,7 +37,7 @@ function zip(b) { return starts(b, [0x50, 0x4b, 3, 4]); }
 function ole(b) { return starts(b, [0xd0, 0xcf, 0x11, 0xe0]); }
 function plain(b) { return starts(b, [0xff, 0xfe]) || (!b.includes(0) && !starts(b, [0x4d, 0x5a])); }
 
-async function receiveFile(ctx, owner, fromAdmin) {
+async function receiveFile(ctx, owner, fromAdmin, { category: fixed, pdfOnly, sha256 } = {}) {
   const { env, request, url, user } = ctx;
   if (!env.FILES) fail(503, 'uploads_off');
   if (!(await rateLimit(env, 'upload:' + user.id, 120, 3600))) fail(429, 'too_many');
@@ -44,10 +45,11 @@ async function receiveFile(ctx, owner, fromAdmin) {
   const filename = check.line(q.get('name'), 180, { required: true }).replace(/[\\/:*?"<>|]/g, '_');
   const type = TYPES[filename.split('.').pop().toLowerCase()];
   if (!type || !filename.includes('.')) fail(400, 'file_type');
+  if (pdfOnly && type !== TYPES.pdf) fail(400, 'pdf_only');
   const size = Number(request.headers.get('Content-Length'));
   if (!Number.isSafeInteger(size) || size < 1 || !request.body) fail(400, 'file_empty');
   if (size > MAX_FILE) fail(413, 'file_big');
-  let category = q.get('category'), period = check.period(q.get('period')), requestId = null;
+  let category = fixed || q.get('category'), period = check.period(q.get('period')), requestId = null;
   if (q.get('request')) {
     const r = await env.DB.prepare("SELECT id, category, period FROM doc_requests WHERE id = ? AND user_id = ? AND status <> 'accepted'").bind(q.get('request'), owner.id).first();
     if (!r) fail(404, 'not_found');
@@ -69,7 +71,7 @@ async function receiveFile(ctx, owner, fromAdmin) {
     fail(507, 'storage_full');
   }
   try {
-    const saved = await env.FILES.put(key, request.body, { httpMetadata: { contentType: type[0] } });
+    const saved = await env.FILES.put(key, request.body, { httpMetadata: { contentType: type[0] }, ...(sha256 && { sha256 }) }); // R2 refuses the file if the sum is wrong
     const head = saved?.size === size ? await env.FILES.get(key, { range: { offset: 0, length: Math.min(512, size) } }) : null;
     if (!head || !type[1](new Uint8Array(await head.arrayBuffer()))) fail(400, 'file_type');
   } catch (e) {
@@ -134,6 +136,7 @@ function profile(body) {
 
 const routes = {
   ...authRoutes,
+  ...signatureRoutes({ clientOnly, adminOnly, getClient, receiveFile, clientName }),
 
   // ---- everyone who is signed in ---------------------------------------------------
   'PATCH /me': async (ctx) => {
@@ -172,13 +175,14 @@ const routes = {
   // ---- client -------------------------------------------------------------------------
   'GET /dashboard': async (ctx) => {
     const u = clientOnly(ctx), db = ctx.env.DB, t = today();
-    const [requests, invoices, appts, docs] = await db.batch([
+    const [requests, invoices, appts, docs, sign] = await db.batch([
       db.prepare("SELECT id, category, period, due_date, note, status FROM doc_requests WHERE user_id = ? AND status = 'open' ORDER BY due_date IS NULL, due_date LIMIT 50").bind(u.id),
       db.prepare(`SELECT ${INVOICE_COLUMNS} FROM invoices i WHERE i.user_id = ?2 AND i.status = 'sent' ORDER BY i.due_date`).bind(t, u.id),
       db.prepare("SELECT id, topic, mode, option1, confirmed_at, location, status FROM appointments WHERE user_id = ? AND ((status = 'confirmed' AND confirmed_at >= ?) OR (status = 'requested' AND option1 >= ?)) ORDER BY COALESCE(confirmed_at, option1) LIMIT 5").bind(u.id, t, t),
       db.prepare(`SELECT ${DOC_COLUMNS} FROM documents d WHERE d.user_id = ? AND d.status <> 'uploading' ORDER BY d.created_at DESC LIMIT 5`).bind(u.id),
+      db.prepare("SELECT id, title, method, due_date, status FROM signatures WHERE user_id = ? AND status = 'waiting' ORDER BY due_date IS NULL, due_date LIMIT 20").bind(u.id),
     ]);
-    return { requests: requests.results, invoices: invoices.results, appointments: appts.results, documents: docs.results };
+    return { requests: requests.results, invoices: invoices.results, appointments: appts.results, documents: docs.results, signatures: sign.results };
   },
   'GET /documents': async (ctx) => {
     const u = clientOnly(ctx), db = ctx.env.DB;
@@ -237,7 +241,7 @@ const routes = {
   'GET /admin/overview': async (ctx) => {
     adminOnly(ctx);
     const db = ctx.env.DB, t = today();
-    const [money, appts, docs, late, drafts, mail, store, old] = await db.batch([
+    const [money, appts, docs, late, drafts, mail, store, old, sign] = await db.batch([
       db.prepare("SELECT COALESCE(SUM(total - paid), 0) AS open, COALESCE(SUM(CASE WHEN due_date < ?1 THEN total - paid END), 0) AS overdue, COUNT(CASE WHEN due_date < ?1 THEN 1 END) AS overdue_count FROM invoices WHERE status = 'sent'").bind(t),
       db.prepare("SELECT a.id, a.topic, a.option1, a.confirmed_at, a.status, u.name, u.business FROM appointments a JOIN users u ON u.id = a.user_id WHERE a.status = 'requested' OR (a.status = 'confirmed' AND a.confirmed_at >= ?) ORDER BY a.status DESC, COALESCE(a.confirmed_at, a.option1) LIMIT 8").bind(t),
       db.prepare(`SELECT ${DOC_COLUMNS}, u.name, u.business FROM documents d JOIN users u ON u.id = d.user_id WHERE d.status = 'new' ORDER BY d.created_at DESC LIMIT 8`),
@@ -246,10 +250,11 @@ const routes = {
       db.prepare("SELECT COUNT(CASE WHEN email = 'failed' THEN 1 END) AS failed, COUNT(CASE WHEN email = 'pending' AND send_after < ? THEN 1 END) AS waiting FROM notifications WHERE created_at > ?").bind(now() - 1800, now() - 7 * 86400),
       db.prepare('SELECT COALESCE(SUM(size), 0) AS bytes FROM documents'),
       db.prepare('SELECT COUNT(*) AS n FROM documents WHERE keep_until < ?').bind(t),
+      db.prepare("SELECT COUNT(*) AS n FROM signatures WHERE status = 'waiting'"),
     ]);
     return {
       money: money.results[0], appointments: appts.results, documents: docs.results, requests: late.results[0],
-      drafts: drafts.results[0].n, mail: mail.results[0], storage: store.results[0].bytes, pastRetention: old.results[0].n,
+      drafts: drafts.results[0].n, mail: mail.results[0], storage: store.results[0].bytes, pastRetention: old.results[0].n, signatures: sign.results[0].n,
     };
   },
   'GET /admin/clients': async (ctx) => {
@@ -351,12 +356,13 @@ const routes = {
     adminOnly(ctx);
     const d = await ctx.env.DB.prepare('SELECT * FROM documents WHERE id = ?').bind(ctx.params.id).first();
     if (!d) fail(404, 'not_found');
+    if (await ctx.env.DB.prepare("SELECT 1 FROM signatures WHERE document_id = ? AND status = 'waiting'").bind(d.id).first()) fail(409, 'being_signed');
     await removeFile(ctx, d);
     return {};
   },
   'POST /admin/clients/:id/requests': async (ctx) => {
     const a = adminOnly(ctx), c = await getClient(ctx, ctx.params.id), b = ctx.body;
-    if (!Array.isArray(b.categories) || !b.categories.length || b.categories.length > 11) fail(400, 'need_category');
+    if (!Array.isArray(b.categories) || !b.categories.length || b.categories.length > CATEGORIES.length) fail(400, 'need_category');
     const categories = [...new Set(b.categories)].map((x) => check.one(x, CATEGORIES, 'need_category'));
     const period = check.period(b.period), note = check.text(b.note, 500), due = b.due_date ? check.date(b.due_date) : null;
     await ctx.env.DB.batch(categories.map((x) => ctx.env.DB.prepare('INSERT INTO doc_requests (id, user_id, category, period, note, due_date, created_at) VALUES (?,?,?,?,?,?,?)').bind(uuid(), c.id, x, period, note, due, now())));

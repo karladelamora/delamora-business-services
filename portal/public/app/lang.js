@@ -28,5 +28,5 @@ export const CATEGORIES = () => ({
   bank_statement: L('Bank statements', 'Estados de cuenta bancarios'), credit_card: L('Credit card statements', 'Estados de tarjetas de crédito'),
   receipts: L('Receipts', 'Recibos'), sales: L('Sales reports', 'Reportes de ventas'), payroll: L('Payroll reports', 'Reportes de nómina'),
   bills: L('Bills and vendor invoices', 'Facturas de proveedores'), inventory: L('Inventory counts', 'Conteos de inventario'), loan: L('Loan statements', 'Estados de préstamos'),
-  tax: L('Tax documents', 'Documentos de impuestos'), report: L('Financial reports', 'Reportes financieros'), other: L('Other', 'Otro'),
+  tax: L('Tax documents', 'Documentos de impuestos'), report: L('Financial reports', 'Reportes financieros'), agreement: L('Agreements', 'Contratos'), other: L('Other', 'Otro'),
 });

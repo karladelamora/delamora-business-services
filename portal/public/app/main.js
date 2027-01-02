@@ -5,12 +5,13 @@ import { get, post, api, onSignedOut, passwordKey } from './api.js';
 import { signIn, forgot, welcome, enterCode, enroll, langSwitch, newPasswordFields, recoveryCodes } from './signin.js';
 import * as client from './client.js';
 import * as admin from './admin.js';
+import * as sign from './sign.js';
 
 const root = document.getElementById('app');
 const app = { user: null, unread: 0, stage: null, render, start, go, signOut };
 
-const CLIENT = [['/', 'Home', 'Inicio', ''], ['/documents', 'Documents', 'Documentos', 'c-docs'], ['/appointments', 'Appointments', 'Citas', 'c-appt'], ['/invoices', 'Invoices', 'Facturas', 'c-inv']];
-const ADMIN = [['/', 'Overview', 'Resumen', ''], ['/clients', 'Clients', 'Clientes', ''], ['/documents', 'Documents', 'Documentos', 'c-docs'], ['/appointments', 'Appointments', 'Citas', 'c-appt'], ['/invoices', 'Invoices', 'Facturas', 'c-inv'], ['/settings', 'Settings', 'Configuración', '']];
+const CLIENT = [['/', 'Home', 'Inicio', ''], ['/documents', 'Documents', 'Documentos', 'c-docs'], ['/signatures', 'Signatures', 'Firmas', 'c-sign'], ['/appointments', 'Appointments', 'Citas', 'c-appt'], ['/invoices', 'Invoices', 'Facturas', 'c-inv']];
+const ADMIN = [['/', 'Overview', 'Resumen', ''], ['/clients', 'Clients', 'Clientes', ''], ['/documents', 'Documents', 'Documentos', 'c-docs'], ['/signatures', 'Signatures', 'Firmas', 'c-sign'], ['/appointments', 'Appointments', 'Citas', 'c-appt'], ['/invoices', 'Invoices', 'Facturas', 'c-inv'], ['/settings', 'Settings', 'Configuración', '']];
 
 function pageFor(path) {
   const [, a = '', b, c] = path.split('/');
@@ -22,16 +23,19 @@ function pageFor(path) {
     if (a === 'invoices' && b === 'new') return () => admin.newInvoice(app);
     if (a === 'invoices' && b && c === 'edit') return () => admin.editInvoice(app, b);
     if (a === 'invoices' && b) return () => admin.invoice(app, b);
-    return { '': admin.overview, clients: admin.clients, documents: admin.documents, appointments: admin.appointments, invoices: admin.invoices, settings: admin.settings }[a];
+    if (a === 'signatures' && b) return b === 'new' ? () => sign.newSignature(app) : () => sign.adminSignature(app, b);
+    return { '': admin.overview, signatures: sign.adminSignatures, clients: admin.clients, documents: admin.documents, appointments: admin.appointments, invoices: admin.invoices, settings: admin.settings }[a];
   }
   if (a === 'invoices' && b) return () => client.invoice(app, b);
-  return { '': client.dashboard, documents: client.documents, appointments: client.appointments, invoices: client.invoices }[a];
+  if (a === 'signatures' && b) return () => sign.signature(app, b);
+  return { '': client.dashboard, signatures: sign.signatures, documents: client.documents, appointments: client.appointments, invoices: client.invoices }[a];
 }
 
 const NOTICES = (n) => {
   const d = n.data, soon = (v) => (v?.length > 10 ? dateTime(v) : date(v));
   return {
     password_changed: L('Your password was changed', 'Se cambió su contraseña'), new_sign_in: L(`New sign-in: ${d.device || 'a device'}`, `Nuevo inicio de sesión: ${d.device || 'un dispositivo'}`), doc_request: L('We need documents from you', 'Necesitamos documentos de usted'), doc_reminder: L('Documents are still needed', 'Aún faltan documentos'), doc_returned: L('A document needs another look', 'Un documento necesita revisión'), doc_shared: L('Karla shared a document with you', 'Karla compartió un documento con usted'),
+    sign_request: L('A document is ready for your signature', 'Un documento está listo para su firma'), sign_reminder: L('A document still needs your signature', 'Un documento todavía necesita su firma'), sign_zoho: L('A document is coming by email from Zoho Sign', 'Le llegará un documento por correo de Zoho Sign'), sign_copy: L('Your signed document is ready', 'Su documento firmado está listo'), sign_done: L(`${d.client} signed a document`, `${d.client} firmó un documento`), sign_declined: L(`${d.client} chose not to sign a document`, `${d.client} decidió no firmar un documento`),
     appt_confirmed: L('Appointment confirmed: ', 'Cita confirmada: ') + soon(d.at), appt_declined: L('Please choose another appointment time', 'Elija otro horario para su cita'), appt_cancelled: L('Appointment cancelled: ', 'Cita cancelada: ') + soon(d.at), appt_reminder: L('Coming up: ', 'Próxima cita: ') + soon(d.at), invoice_sent: L(`Invoice ${d.number} is ready`, `La factura ${d.number} está lista`), invoice_due: L(`Invoice ${d.number} is due ${soon(d.due)}`, `La factura ${d.number} vence el ${soon(d.due)}`), invoice_overdue: L(`Invoice ${d.number} is past due`, `La factura ${d.number} está vencida`), payment_received: L(`Payment received for ${d.number}`, `Pago recibido de ${d.number}`),
     docs_uploaded: d.count === 1 ? L(`${d.client} sent a document`, `${d.client} envió un documento`) : L(`${d.client} sent ${d.count} documents`, `${d.client} envió ${d.count} documentos`), appt_requested: L(`${d.client} requested an appointment`, `${d.client} solicitó una cita`), appt_client_cancelled: L(`${d.client} cancelled an appointment`, `${d.client} canceló una cita`), draft_ready: L(`Monthly invoice ready for ${d.client}`, `Factura mensual lista para ${d.client}`), storage_full: L('Storage is almost full, and uploads are paused', 'El almacenamiento está casi lleno y las cargas están en pausa'),
   }[n.kind] || n.kind;
