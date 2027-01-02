@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { makeEnv, person, Browser, codeFor, keyOf, turnstile } from './helpers.js';
 import { handle } from '../src/app.js';
 import { makeLink } from '../src/auth.js';
@@ -16,14 +17,14 @@ const invoiceFor = async (karla, user, extra = {}) => ok(await karla.post('/admi
 
 test('nothing opens without signing in', async () => {
   const env = makeEnv(), b = new Browser(env);
-  for (const p of ['/dashboard', '/documents', '/documents/x/file', '/appointments', '/invoices', '/invoices/x', '/notifications', '/security', '/admin/overview', '/admin/clients', '/admin/clients/x', '/admin/documents', '/admin/appointments', '/admin/invoices', '/admin/invoices/x', '/admin/settings']) refused(await b.get(p), 401, 'signed_out');
+  for (const p of ['/dashboard', '/documents', '/documents/x/file', '/appointments', '/invoices', '/invoices/x', '/notifications', '/signatures', '/signatures/x', '/admin/signatures', '/admin/signatures/x', '/security', '/admin/overview', '/admin/clients', '/admin/clients/x', '/admin/documents', '/admin/appointments', '/admin/invoices', '/admin/invoices/x', '/admin/settings']) refused(await b.get(p), 401, 'signed_out');
 });
 
 test('a client can use no admin route at all', async () => {
   const { ana, env } = await setup();
   const { readFileSync } = await import('node:fs');
-  const routes = [...readFileSync(new URL('../src/app.js', import.meta.url), 'utf8').matchAll(/^ {2}'(\w+) (\/admin[^']*)'/gm)];
-  assert.ok(routes.length >= 30);
+  const routes = ['app', 'signatures'].flatMap((f) => [...readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8').matchAll(/^ +'(\w+) (\/admin[^']*)'/gm)]);
+  assert.ok(routes.length >= 37);
   for (const [, method, path] of routes) refused(await ana.call(method, path.replace(/:id/g, ana.id), method === 'GET' ? undefined : {}), 403, 'forbidden');
   assert.ok(env);
 });
@@ -173,4 +174,34 @@ test('emails never carry amounts or file names, and escape what people type', as
     const m = renderEmail({ kind: n.kind, data: JSON.parse(n.data), lang, name: '<b>Ana</b>', url: 'https://portal.test/x', portal: 'https://portal.test' });
     assert.ok(m.subject && m.plain && !/secret-salary|100\.00|undefined/.test(m.plain + m.subject)); assert.ok(!m.html.includes('<b>Ana'));
   }
+});
+
+test('signing in the portal: only the right client, the right file, once', async () => {
+  const { env, karla, ana, ben } = await setup();
+  const sha = createHash('sha256').update(PDF).digest('hex'), file = (q) => upload(karla, `/admin/clients/${ana.id}/signature-file?${q}`);
+  refused(await file('name=a.docx&sha256=' + sha), 400, 'pdf_only'); refused(await file('name=a.pdf'), 400); assert.equal((await file('name=a.pdf&sha256=' + 'a'.repeat(64))).status, 500); assert.equal(env.files.size, 0);
+  const doc = ok(await file('name=a.pdf&sha256=' + sha)).id, places = [{ p: 0, x: 100, y: 90.5, r: 0 }];
+  refused(await karla.post('/admin/signatures', { document_id: doc, method: 'portal', title: '' }), 400, 'need_title'); refused(await karla.post('/admin/signatures', { document_id: doc, method: 'fax', title: 'T' }), 400);
+  const { id } = ok(await karla.post('/admin/signatures', { document_id: doc, method: 'portal', title: 'Agreement', places, due_date: today() }));
+  refused(await karla.call('DELETE', '/admin/documents/' + doc), 409, 'being_signed');
+  const s = ok(await ana.get('/signatures/' + id)); assert.deepEqual([s.sha256, s.places, s.status], [sha, places, 'waiting']); assert.equal(ok(await ana.get('/dashboard')).signatures.length, 1);
+  const good = { name: 'Ana Ruiz', role: 'Owner', consent: s.consent.en, lang: 'en', sha256: sha, mark: { type: 'drawn', lines: [[1, 2, 30, 40]] } }, sign = (b, x = {}) => b.post(`/signatures/${id}/sign`, { ...good, ...x });
+  refused(await ben.get('/signatures/' + id), 404); refused(await sign(ben), 404); refused(await ben.post(`/signatures/${id}/decline`), 404); refused(await sign(karla), 403);
+  refused(await sign(ana, { consent: 'yes' }), 400, 'need_consent'); refused(await sign(ana, { consent: undefined }), 400, 'need_consent'); refused(await sign(ana, { sha256: 'b'.repeat(64) }), 409, 'file_changed'); refused(await sign(ana, { name: ' ' }), 400, 'need_name');
+  for (const mark of [null, { type: 'drawn', lines: [] }, { type: 'drawn', lines: [[1, 2, 3]] }, { type: 'drawn', lines: [[1, 2, 9999, 4]] }]) refused(await sign(ana, { mark }), 400);
+  ok(await sign(ana, { ip: '6.6.6.6', email: 'fake@x.test' })); refused(await sign(ana), 409, 'sign_closed'); refused(await ana.post(`/signatures/${id}/decline`), 409); refused(await karla.post(`/admin/signatures/${id}/cancel`), 409);
+  const r = ok(await karla.get('/admin/signatures/' + id)); assert.deepEqual([r.status, r.signer.name, r.signer.email, r.signer.ip, r.signer.device, r.signer.consent], ['signed', 'Ana Ruiz', 'ana@x.test', '1.1.1.1', 'Windows, Chrome', s.consent.en]);
+  assert.equal(JSON.stringify(ok(await ben.get('/signatures'))), '{"items":[]}');
+  ok(await karla.call('DELETE', '/admin/documents/' + doc)); assert.equal(ok(await ana.get('/signatures/' + id)).document_id, null); // the record stays
+});
+
+test('declining, cancelling and the Zoho Sign route', async () => {
+  const { env, karla, ana } = await setup();
+  const sha = createHash('sha256').update(PDF).digest('hex'), make = async (method) => ok(await karla.post('/admin/signatures', { document_id: ok(await upload(karla, `/admin/clients/${ana.id}/signature-file?name=a.pdf&sha256=${sha}`)).id, method, title: 'T' })).id;
+  const a = await make('portal'); ok(await karla.post(`/admin/signatures/${a}/remind`)); refused(await karla.post(`/admin/signatures/${a}/remind`), 429); ok(await ana.post(`/signatures/${a}/decline`, { reason: 'Wrong price' })); assert.equal(ok(await karla.get('/admin/signatures/' + a)).reason, 'Wrong price');
+  const b = await make('portal'); ok(await karla.post(`/admin/signatures/${b}/cancel`)); refused(await ana.get('/signatures/' + b), 404); refused(await ana.post(`/signatures/${b}/decline`), 404);
+  refused(await upload(karla, `/admin/signatures/${a}/signed?name=s.pdf`), 409);
+  const z = await make('zoho'), s = ok(await ana.get('/signatures/' + z)); refused(await ana.post(`/signatures/${z}/sign`, { name: 'A', consent: s.consent.en, lang: 'en', sha256: sha, mark: { type: 'typed' } }), 409); refused(await karla.post(`/admin/signatures/${z}/remind`), 409);
+  assert.equal(env.sql.prepare("SELECT email FROM notifications WHERE kind = 'sign_zoho'").get().email, 'none'); assert.equal(ok(await karla.get('/admin/signatures')).zohoUsed, 1);
+  refused(await upload(ana, `/admin/signatures/${z}/signed?name=s.pdf`), 403); ok(await upload(karla, `/admin/signatures/${z}/signed?name=s.pdf`)); const done = ok(await ana.get('/signatures/' + z)); assert.equal(done.status, 'signed'); ok(await ana.get(`/documents/${done.signed_document_id}/file`));
 });

@@ -3,6 +3,7 @@ import { h, add, btn, form, field, input, area, select, toast, confirm, table, d
 import { L, CATEGORIES, date, dateTime, month, money, fileSize, stamp, today } from './lang.js';
 import { get, post, api, upload } from './api.js';
 import { statusTag, invoicePaper, downloadPdf } from './invoice.js';
+import { signList } from './sign.js';
 
 export const head = (title, sub, action) => h('div.page-head.row.between', null, h('div.grow', null, h('h1', null, title), sub && h('p.muted', null, sub)), action);
 export const empty = (text) => h('p.empty', null, text);
@@ -67,11 +68,12 @@ export async function dashboard(app) {
   const d = await get('/dashboard');
   const owed = d.invoices.reduce((n, i) => n + i.total - i.paid, 0), late = d.invoices.some((i) => i.overdue), next = d.appointments[0];
   const first = app.user.name.split(' ')[0];
-  return [head(L(`Hello, ${first}`, `Hola, ${first}`), d.requests.length ? L('Here’s what we need from you, and what’s coming up.', 'Esto es lo que necesitamos de usted y lo que viene.') : L('You’re all caught up on documents. Thank you.', 'Está al día con sus documentos. Gracias.')),
+  return [head(L(`Hello, ${first}`, `Hola, ${first}`), d.requests.length || d.signatures.length ? L('Here’s what we need from you, and what’s coming up.', 'Esto es lo que necesitamos de usted y lo que viene.') : L('You’re all caught up on documents. Thank you.', 'Está al día con sus documentos. Gracias.')),
     h('div.grid.cols-3', null,
       h('a.card.band.stat.c-docs', { href: '/documents' }, h('span.muted', null, L('Documents needed', 'Documentos pendientes')), h('b', null, String(d.requests.length)), h('span.small', null, d.requests[0]?.due_date ? L('Next due ', 'Próximo: ') + date(d.requests[0].due_date) : L('Nothing due', 'Nada pendiente'))),
       h('a.card.band.stat.c-inv', { href: '/invoices' }, h('span.muted', null, L('Balance due', 'Saldo pendiente')), h('b', null, money(owed)), h('span.small', null, late ? L('An invoice is past due', 'Hay una factura vencida') : d.invoices[0] ? L('Next due ', 'Próximo vencimiento: ') + date(d.invoices[0].due_date) : L('Nothing to pay', 'Nada por pagar'))),
       h('a.card.band.stat.c-appt', { href: '/appointments' }, h('span.muted', null, L('Next appointment', 'Próxima cita')), h('b', null, next ? date((next.confirmed_at || next.option1).slice(0, 10)).replace(/,? \d{4}$/, '') : L('None', 'Ninguna')), h('span.small', null, next ? (next.status === 'confirmed' ? dateTime(next.confirmed_at) : L('Waiting for an answer', 'En espera de respuesta')) : L('Request a time with Karla', 'Solicite un horario con Karla')))),
+    d.signatures.length ? h('section.card.band.c-sign.gap', null, h('h2', null, L('To sign', 'Por firmar')), signList(d.signatures)) : null,
     h('div.grid.cols-2.gap', null,
       h('section.card', null, h('div.row.between', null, h('h2', null, L('What we need from you', 'Lo que necesitamos de usted')), btn(L('Upload something else', 'Subir otra cosa'), 'soft.sm', () => uploadDialog(null, app.render))),
         d.requests.length ? requestList(d.requests, app.render) : empty(L('Nothing right now. We’ll let you know when we need something.', 'Nada por ahora. Le avisaremos cuando necesitemos algo.'))),

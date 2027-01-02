@@ -53,13 +53,14 @@ test('the morning job reminds once, asks for monthly papers and prepares monthly
   sql.prepare("INSERT INTO invoices (id, user_id, status, number, lang, issue_date, due_date, items, subtotal, total, sent_at, created_at) VALUES ('i1', ?, 'sent', 'N1', 'en', ?, ?, ?, 30000, 30000, 1, 1)").run(ana.id, t, addDays(t, -2), items);
   sql.prepare("INSERT INTO recurring_invoices (id, user_id, day, due_days, items, tax_rate, next_date, created_at) VALUES ('r1', ?, 1, 15, ?, 10000, ?, 1)").run(ana.id, items, t.slice(0, 8) + '01');
   sql.prepare("INSERT INTO appointments (id, user_id, topic, mode, option1, status, confirmed_at, created_at) VALUES ('a1', ?, 't', 'phone', ?, 'confirmed', ?, 1)").run(ana.id, addDays(t, 1) + 'T10:00', addDays(t, 1) + 'T10:00');
+  for (const [id, m] of [['s1', 'portal'], ['s2', 'zoho']]) sql.prepare("INSERT INTO signatures (id, user_id, method, title, filename, sha256, due_date, created_at) VALUES (?, ?, ?, 'T', 'f', 'x', ?, 1)").run(id, ana.id, m, addDays(t, 2));
   sql.prepare("INSERT INTO documents (id, user_id, category, period, filename, mime, size, r2_key, uploaded_by, keep_until, status, created_at) VALUES ('d1', ?, 'tax', '', 'old.pdf', 'application/pdf', 5, 'k', ?, '2020-12-31', 'reviewed', 1)").run(ana.id, ana.id);
   sql.prepare("UPDATE users SET monthly_docs = '[\"bank_statement\",\"receipts\"]' WHERE id = ?").run(ana.id); sql.prepare('DELETE FROM notifications').run();
   const batch = env.DB.batch; env.DB.batch = async () => { throw new Error('down'); }; await assert.rejects(daily(env)); env.DB.batch = batch; // a failed morning is tried again
   assert.equal(await daily(env), true); assert.equal(await daily(env), false);
   sql.prepare("UPDATE settings SET value = '' WHERE key = 'last_daily'").run(); await daily(env); // even a second run repeats nothing
   const kinds = sql.prepare('SELECT kind FROM notifications ORDER BY kind').all().map((r) => r.kind), early = Number(t.slice(8)) <= 5;
-  assert.deepEqual(kinds, ['appt_reminder', ...(early ? ['doc_request'] : []), 'draft_ready', 'invoice_overdue']);
+  assert.deepEqual(kinds, ['appt_reminder', ...(early ? ['doc_request'] : []), 'draft_ready', 'invoice_overdue', 'sign_reminder']);
   assert.equal(sql.prepare('SELECT COUNT(*) n FROM doc_requests').get().n, early ? 2 : 0);
   const draft = sql.prepare("SELECT * FROM invoices WHERE status = 'draft'").get(); assert.deepEqual([draft.total, draft.due_date], [33000, addDays(t, 15)]);
   assert.ok(sql.prepare("SELECT next_date d FROM recurring_invoices").get().d > t); assert.equal(sql.prepare("SELECT COUNT(*) n FROM documents").get().n, 1, 'old records are flagged, not deleted'); assert.ok(karla && now());

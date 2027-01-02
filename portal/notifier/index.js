@@ -93,6 +93,15 @@ async function morning(env, day) {
   }
   for (const [userId, c] of perClient) if (c.fresh) work.push(notificationStatement(env, userId, 'doc_reminder', { count: c.count }, { link: '/documents' }));
 
+  // Signatures with a date: three days before, then 1, 7 and 14 days late.
+  const unsigned = (await db.prepare("SELECT id, user_id, due_date, last_reminder FROM signatures WHERE status = 'waiting' AND method = 'portal' AND due_date <= ? AND created_at < ?").bind(addDays(day, 3), now() - 86400).all()).results;
+  for (const s of unsigned) {
+    const step = reminderStep(s.due_date, day, 3, [1, 7, 14]);
+    if (!step || step === s.last_reminder) continue;
+    work.push(db.prepare('UPDATE signatures SET last_reminder = ? WHERE id = ?').bind(step, s.id));
+    work.push(notificationStatement(env, s.user_id, 'sign_reminder', {}, { link: '/signatures/' + s.id }));
+  }
+
   // Appointments: the day before (or the same day, if confirmed late).
   const soon = (await db.prepare("SELECT id, user_id, confirmed_at FROM appointments WHERE status = 'confirmed' AND reminded = 0 AND confirmed_at > ? AND confirmed_at < ?").bind(pacific(), addDays(day, 2)).all()).results;
   for (const a of soon) {

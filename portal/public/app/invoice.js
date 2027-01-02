@@ -1,6 +1,7 @@
 // How an invoice looks, on screen and as a PDF. The PDF is drawn on this device.
 import { h, save } from './ui.js';
 import { L, getLang, money, date } from './lang.js';
+import { pdfTools } from './paper.js';
 
 const WORDS = {
   en: { invoice: 'Invoice', draft: 'Draft', number: 'Invoice number', issued: 'Invoice date', due: 'Due date', billTo: 'Bill to', from: 'From', desc: 'Description', qty: 'Qty', price: 'Price', amount: 'Amount', subtotal: 'Subtotal', discount: 'Discount', tax: 'Tax', total: 'Total', paid: 'Paid', balance: 'Balance due', how: 'How to pay', notes: 'Notes', thanks: 'Thank you for your business.', page: (a, b) => `Page ${a} of ${b}`, PAID: 'PAID', VOID: 'VOID', DRAFT: 'DRAFT' },
@@ -39,48 +40,14 @@ export function invoicePaper(i) {
     i.from.payment_info && i.status !== 'paid' && i.status !== 'void' && h('div.note.gap', null, h('h3', null, w.how), h('p.pre', null, i.from.payment_info))));
 }
 
-const asset = async (path) => new Uint8Array(await (await fetch(path)).arrayBuffer());
-
 export async function buildPdf(i) {
-  const [{ PDFDocument, rgb, fontkit }, regular, semi, display, logo] = await Promise.all([
-    import('/vendor/pdf.js'), asset('/fonts/pdf-inter-400.ttf'), asset('/fonts/pdf-inter-600.ttf'), asset('/fonts/pdf-jakarta-800.ttf'), asset('/img/logo-pdf.jpg'),
-  ]);
   const w = WORDS[i.lang] || WORDS.en;
-  const pdf = await PDFDocument.create();
-  pdf.registerFontkit(fontkit);
-  const [body, bold, head] = await Promise.all([regular, semi, display].map((f) => pdf.embedFont(f, { subset: false })));
-  const pic = await pdf.embedJpg(logo);
-  const hex = (s) => rgb(...[1, 3, 5].map((n) => parseInt(s.slice(n, n + 2), 16) / 255));
-  const NAVY = hex('#0B2545'), TEXT = hex('#334155'), MUTED = hex('#5B6B80'), LINE = hex('#E2E8F0'), TINT = hex('#F0F8FD'), WHITE = hex('#FFFFFF');
+  const { PDFDocument } = await import('/vendor/pdf.js');
+  const pdf = await PDFDocument.create(), tools = await pdfTools(pdf);
+  const { body, bold, head, pic, hex, wrap, NAVY, TEXT, MUTED, LINE, TINT, WHITE } = tools;
   const W = 612, H = 792, M = 48, R = W - M;
-  const covered = new Map();
-  // Characters the fonts don't have would break the file, so they become '?'.
-  const clean = (s, font) => {
-    if (!covered.has(font)) covered.set(font, new Set(font.getCharacterSet()));
-    const set = covered.get(font);
-    return [...String(s).normalize('NFC')].map((c) => (set.has(c.codePointAt(0)) ? c : '?')).join('');
-  };
   let page, y;
-  const text = (s, x, yy, { font = body, size = 10, color = TEXT, right = false } = {}) => {
-    const t = clean(s, font);
-    page.drawText(t, { x: right ? x - font.widthOfTextAtSize(t, size) : x, y: yy, font, size, color });
-  };
-  const wrap = (s, width, font = body, size = 10) => String(s).split('\n').flatMap((para) => {
-    const out = []; let cur = '';
-    for (let word of clean(para, font).split(' ')) {
-      const fits = (t) => font.widthOfTextAtSize(t, size) <= width;
-      if (fits(cur ? cur + ' ' + word : word)) { cur = cur ? cur + ' ' + word : word; continue; }
-      if (cur) out.push(cur);
-      while (!fits(word)) { let n = word.length - 1; while (n > 1 && !fits(word.slice(0, n))) n--; out.push(word.slice(0, n)); word = word.slice(n); }
-      cur = word;
-    }
-    return [...out, cur];
-  });
-  const round = (x, yy, ww, hh, r, color) => page.drawSvgPath(`M${r} 0H${ww - r}A${r} ${r} 0 0 1 ${ww} ${r}V${hh - r}A${r} ${r} 0 0 1 ${ww - r} ${hh}H${r}A${r} ${r} 0 0 1 0 ${hh - r}V${r}A${r} ${r} 0 0 1 ${r} 0Z`, { x, y: yy + hh, color });
-  const capsules = (yy, hh) => { // the logo's colored band across the page
-    let x = 0;
-    for (const [part, color] of [[2, '#87CDE7'], [2.2, '#2FA5D5'], [1.4, '#F4772B'], [2.4, '#F8AF00'], [3, '#FDD34D']]) { const ww = (part / 11) * W; page.drawRectangle({ x, y: yy, width: ww + 0.5, height: hh, color: hex(color) }); x += ww; }
-  };
+  const text = (...a) => tools.text(page, ...a), round = (...a) => tools.round(page, ...a), capsules = (...a) => tools.capsules(page, ...a);
   const COL = { qty: 372, price: 462, amount: R - 12 };
   const tableHead = () => {
     round(M, y - 8, R - M, 26, 8, NAVY);

@@ -1,6 +1,6 @@
 // Runs the real API code against an in-memory SQLite database and file store.
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { handle } from '../src/app.js';
 import { totpAt, makeLink } from '../src/auth.js';
@@ -23,7 +23,7 @@ class Statement {
 export function makeEnv() {
   const sql = new DatabaseSync(':memory:');
   sql.exec('PRAGMA foreign_keys = ON');
-  sql.exec(readFileSync(new URL('../migrations/0001_init.sql', import.meta.url), 'utf8'));
+  for (const f of readdirSync(new URL('../migrations/', import.meta.url)).sort()) sql.exec(readFileSync(new URL('../migrations/' + f, import.meta.url), 'utf8'));
   const files = new Map();
   return {
     sql, files,
@@ -32,8 +32,9 @@ export function makeEnv() {
       async batch(list) { sql.exec('BEGIN'); try { const r = list.map((s) => s.exec()); sql.exec('COMMIT'); return r; } catch (e) { sql.exec('ROLLBACK'); throw e; } },
     },
     FILES: {
-      async put(key, body) { const b = new Uint8Array(await new Response(body).arrayBuffer()); files.set(key, b); return { size: b.length }; },
+      async put(key, body, { sha256 } = {}) { const b = new Uint8Array(await new Response(body).arrayBuffer()); if (sha256 && sha256 !== createHash('sha256').update(b).digest('hex')) throw new Error('put: checksum does not match'); files.set(key, b); return { size: b.length }; },
       async get(key, opts) { const b = files.get(key); if (!b) return null; const part = opts?.range ? b.slice(0, opts.range.length) : b; return { size: b.length, body: part, arrayBuffer: async () => part.buffer.slice(part.byteOffset, part.byteOffset + part.length) }; },
+      async head(key) { const b = files.get(key); return b ? { size: b.length, checksums: { sha256: new Uint8Array(createHash('sha256').update(b).digest()).buffer } } : null; },
       async delete(key) { files.delete(key); },
     },
     APP_SECRET: 'test-secret-test-secret-test-secret-1234', TURNSTILE_SECRET: 'x', TURNSTILE_HOSTNAMES: 'portal.test', PORTAL_URL: 'https://portal.test',

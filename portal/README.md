@@ -1,6 +1,6 @@
 # De La Mora client portal
 
-A private, bilingual portal at `portal.delamorabusiness.com`: clients sign in to upload documents, request appointments and see invoices; Karla manages clients, document requests, appointments and invoices. It runs on Cloudflare's free plan, separately from the website in the repository root.
+A private, bilingual portal at `portal.delamorabusiness.com`: clients sign in to upload and sign documents, request appointments and see invoices; Karla manages clients, document requests, signatures, appointments and invoices. It runs on Cloudflare's free plan, separately from the website in the repository root.
 
 | Part | Where |
 | --- | --- |
@@ -17,6 +17,7 @@ A private, bilingual portal at `portal.delamorabusiness.com`: clients sign in to
 - **Passwords** are stretched in the browser (PBKDF2-SHA256, 600,000 rounds) because the free plan allows about 10 ms of processing per request. The server stores a keyed hash of the result. Invoice PDFs are drawn in the browser for the same reason.
 - **Files.** 25 MB each, a fixed list of types, contents checked against the name, always downloaded and never opened in place. Uploads stop at 9 GB in total, inside R2's free 10 GB.
 - **Keeping records.** Each document is kept until the end of the year plus 7 years (a setting). After that it is flagged for Karla. Nothing is deleted automatically.
+- **Signatures.** For each document Karla chooses the portal or Zoho Sign. In the portal, the server saves who signed, when, from where, the exact words they agreed to and the file's SHA-256 sum from R2; none of it can change afterwards. The browser draws the signed PDF from the original and that record on every download. Zoho's API costs money per document, so that route is a guided hand-off: Karla sends from Zoho Sign's free plan (5 a month) and files the signed PDF here.
 - **Emails** contain no amounts, file names or documents. At most 45 an hour go out, because Zoho's lowest published limit is 50.
 - **Sent invoices never change.** Names, address and payment details are copied into the invoice when it is sent.
 
@@ -37,10 +38,12 @@ npm install
 npm test                 # the API and notifier, against an in-memory database
 npm run db:local         # create the local database
 npm run dev              # http://localhost:8788, needs a .dev.vars file with the values above
-npm run vendor           # only after changing the PDF or QR library versions
+npm run vendor           # only after changing the PDF, PDF viewer or QR library versions
 ```
 
 Branches other than `main` publish to a test address with their own database, their own storage and no emails. Use made-up data there.
+
+A merge to `main` publishes the pages and API only. Apply new files in `migrations/` to the live database, and deploy `notifier/`, before merging a change that needs them.
 
 ## Going live
 

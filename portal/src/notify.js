@@ -91,6 +91,26 @@ const WORDS = {
     en: () => ['Karla shared a document with you', 'A new document is waiting in your portal.', 'Open my documents'],
     es: () => ['Karla compartió un documento con usted', 'Hay un nuevo documento en su portal.', 'Abrir mis documentos'],
   },
+  sign_request: {
+    en: () => ['A document is ready for your signature', 'Karla asked you to sign a document. Sign in to read it and sign it from your computer or phone.', 'Read and sign'],
+    es: () => ['Un documento está listo para su firma', 'Karla le pidió firmar un documento. Inicie sesión para leerlo y firmarlo desde su computadora o teléfono.', 'Leer y firmar'],
+  },
+  sign_reminder: {
+    en: () => ['Reminder: a document needs your signature', 'A document is still waiting for your signature in your portal.', 'Read and sign'],
+    es: () => ['Recordatorio: un documento necesita su firma', 'Un documento todavía espera su firma en su portal.', 'Leer y firmar'],
+  },
+  sign_copy: {
+    en: () => ['Your signed document is ready', 'The document was signed. You can download your copy from your portal at any time. If you didn’t sign it, call us right away.', 'Get my copy'],
+    es: () => ['Su documento firmado está listo', 'El documento quedó firmado. Puede descargar su copia desde su portal cuando quiera. Si usted no lo firmó, llámenos de inmediato.', 'Obtener mi copia'],
+  },
+  sign_done: {
+    en: (d) => [`${d.client} signed a document`, 'The signed copy is ready in the portal.', 'See the signed document'],
+    es: (d) => [`${d.client} firmó un documento`, 'La copia firmada está lista en el portal.', 'Ver el documento firmado'],
+  },
+  sign_declined: {
+    en: (d) => [`${d.client} chose not to sign a document`, 'Their reason, if they gave one, is in the portal.', 'See the details'],
+    es: (d) => [`${d.client} decidió no firmar un documento`, 'El motivo, si lo indicó, está en el portal.', 'Ver los detalles'],
+  },
   appt_confirmed: {
     en: (d) => ['Your appointment is confirmed', `Your appointment is set for ${longDate(d.at, 'en')} Pacific time.`, 'See the details'],
     es: (d) => ['Su cita está confirmada', `Su cita es el ${longDate(d.at, 'es')}, hora del Pacífico.`, 'Ver los detalles'],
