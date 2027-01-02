@@ -204,6 +204,7 @@
         }
 
         .nav-links a {
+            white-space: nowrap;
             text-decoration: none;
             color: var(--text-body);
             font-size: 0.95rem;
@@ -1189,6 +1190,11 @@
         }
 
         /* Responsive Breakpoints */
+        /* The menu with Client Login needs more width than this, in Spanish above all */
+        @media (max-width: 1140px) {
+            .nav-links { display: none; }
+            .mobile-nav-toggle { display: flex; }
+        }
         @media (max-width: 960px) {
             .nav-links { display: none; }
             .mobile-nav-toggle { display: flex; }
@@ -1231,6 +1237,7 @@
                     <li><a href="index.html#inventory" class="nav-link-inventory" data-i18n="nav_inventory">Inventory</a></li>
                     <li><a href="index.html#advisory" class="nav-link-advisory" data-i18n="nav_advisory">Advisory</a></li>
                     <li><a href="about.html" class="nav-link-about" data-i18n="nav_about">About Us</a></li>
+                    <li><a href="https://portal.delamorabusiness.com/" class="nav-link-portal" data-i18n="nav_portal">Client Login</a></li>
                     <li><a href="index.html#contact" class="nav-contact-btn" data-i18n="nav_contact">Free Consultation</a></li>
                 </ul>
 
@@ -1267,6 +1274,7 @@
                 <li><a href="index.html#inventory"><span data-i18n="nav_inventory">Inventory</span> →</a></li>
                 <li><a href="index.html#advisory"><span data-i18n="nav_advisory">Advisory</span> →</a></li>
                 <li><a href="about.html" style="color: var(--brand-blue);"><span data-i18n="nav_about">About Us</span> →</a></li>
+                <li><a href="https://portal.delamorabusiness.com/"><span data-i18n="nav_portal">Client Login</span> →</a></li>
             </ul>
             <div style="margin-top: 1.5rem;">
                 <a href="index.html#contact" class="nav-contact-btn" style="width: 100%; padding: 0.95rem; text-align: center; justify-content: center;" data-i18n="nav_contact">Free Consultation</a>
@@ -1985,6 +1993,7 @@
                 nav_inventory: "Inventory",
                 nav_advisory: "Advisory",
                 nav_about: "About Us",
+                nav_portal: "Client Login",
                 nav_contact: "Free Consultation",
                 lang_select_title: "Language / Idioma:",
                 about_hero_kicker: "About De la Mora Business Services",
@@ -2097,6 +2106,7 @@
                 nav_inventory: "Inventarios",
                 nav_advisory: "Asesoría",
                 nav_about: "Sobre Nosotros",
+                nav_portal: "Portal de Clientes",
                 nav_contact: "Consulta Gratis",
                 lang_select_title: "Language / Idioma:",
                 about_hero_kicker: "Sobre De la Mora Business Services",

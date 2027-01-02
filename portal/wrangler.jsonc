@@ -1,0 +1,29 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "delamora-portal",
+  "compatibility_date": "2026-12-17",
+  "pages_build_output_dir": "./public",
+  // The live portal. Secrets (APP_SECRET, TURNSTILE_SECRET) are kept in Cloudflare, never here.
+  "d1_databases": [{ "binding": "DB", "database_name": "delamora-portal", "database_id": "0270ef1d-660e-4203-8c74-1bd2a7a7b198", "migrations_dir": "./migrations" }],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "delamora-portal-files" }],
+  "services": [{ "binding": "NOTIFIER", "service": "delamora-portal-notifier" }],
+  "vars": {
+    "PORTAL_URL": "https://portal.delamorabusiness.com",
+    "TURNSTILE_HOSTNAMES": "portal.delamorabusiness.com",
+    "TURNSTILE_SITEKEY": "0x4AAAAAAHNXZkX4vYMUp97r"
+  },
+  "env": {
+    // Every branch that isn't main: made-up data in its own database and bucket, and no emails.
+    "preview": {
+      "d1_databases": [{ "binding": "DB", "database_name": "delamora-portal-test", "database_id": "a435333e-3462-4e04-bbc4-b2f0c6cedbfe", "migrations_dir": "./migrations" }],
+      "r2_buckets": [{ "binding": "FILES", "bucket_name": "delamora-portal-test-files" }],
+      "services": [],
+      "vars": {
+        "PORTAL_URL": "https://claude-project-thread-q1uilr.delamora-portal.pages.dev",
+        "TURNSTILE_HOSTNAMES": "*.delamora-portal.pages.dev",
+        "TURNSTILE_SITEKEY": "0x4AAAAAAHNXZ9RJ8FrBFrFg",
+        "STORAGE_LIMIT": "200000000"
+      }
+    }
+  }
+}
