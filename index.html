@@ -415,6 +415,7 @@
         }
 
         .nav-links a {
+            white-space: nowrap;
             text-decoration: none;
             color: var(--text-body);
             font-size: 0.95rem;
@@ -2955,6 +2956,11 @@
         }
 
         /* Dynamic Mobile-First Responsive Styles */
+        /* The menu with Client Login needs more width than this, in Spanish above all */
+        @media (max-width: 1140px) {
+            .nav-links { display: none; }
+            .mobile-nav-toggle { display: flex; }
+        }
         @media (max-width: 960px) {
             .nav-links { display: none; }
             .mobile-nav-toggle { display: flex; }
@@ -3109,6 +3115,7 @@
                     <li><a href="#inventory" class="nav-link-item nav-link-inventory" data-section="inventory" data-i18n="nav_inventory">Inventory</a></li>
                     <li><a href="#advisory" class="nav-link-item nav-link-advisory" data-section="advisory" data-i18n="nav_advisory">Advisory</a></li>
                     <li><a href="about.html" class="nav-link-item nav-link-about" data-i18n="nav_about">About Us</a></li>
+                    <li><a href="https://portal.delamorabusiness.com/" class="nav-link-item nav-link-portal" data-i18n="nav_portal">Client Login</a></li>
                     <li><a href="#contact" class="nav-contact-btn" data-i18n="nav_contact">Free Consultation</a></li>
                 </ul>
 
@@ -3145,6 +3152,7 @@
                 <li><a href="#inventory" class="mobile-nav-link nav-link-inventory" data-section="inventory"><span data-i18n="nav_inventory">Inventory</span> →</a></li>
                 <li><a href="#advisory" class="mobile-nav-link nav-link-advisory" data-section="advisory"><span data-i18n="nav_advisory">Advisory</span> →</a></li>
                 <li><a href="about.html" class="mobile-nav-link nav-link-about"><span data-i18n="nav_about">About Us</span> →</a></li>
+                <li><a href="https://portal.delamorabusiness.com/" class="mobile-nav-link"><span data-i18n="nav_portal">Client Login</span> →</a></li>
             </ul>
             <div class="mobile-nav-cta">
                 <a href="#contact" class="nav-contact-btn mobile-nav-link" style="width: 100%; padding: 0.95rem; text-align: center; justify-content: center;" data-i18n="nav_contact">Free Consultation</a>
@@ -4019,6 +4027,7 @@
                 nav_inventory: "Inventory",
                 nav_advisory: "Advisory",
                 nav_about: "About Us",
+                nav_portal: "Client Login",
                 nav_contact: "Free Consultation",
                 lang_select_title: "Language / Idioma:",
                 mobile_call: "📞 Call (619) 800-5102",
@@ -4226,6 +4235,7 @@
                 nav_inventory: "Inventarios",
                 nav_advisory: "Asesoría",
                 nav_about: "Sobre Nosotros",
+                nav_portal: "Portal de Clientes",
                 nav_contact: "Consulta Gratis",
                 lang_select_title: "Idioma / Language:",
                 mobile_call: "📞 Llamar al (619) 800-5102",

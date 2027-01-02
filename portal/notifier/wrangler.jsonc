@@ -11,6 +11,7 @@
   "vars": {
     "PORTAL_URL": "https://portal.delamorabusiness.com",
     "SMTP_HOST": "smtppro.zoho.com",
-    "SMTP_PORT": "465"
+    "SMTP_PORT": "465",
+    "SMTP_USER": "karla@delamorabusiness.com"
   }
 }

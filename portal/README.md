@@ -28,7 +28,7 @@ Never in this repository, which is public. They are set in Cloudflare:
 | --- | --- | --- |
 | `APP_SECRET` | Pages and notifier, the same value | 32 or more random characters. Changing it breaks every password and authenticator. |
 | `TURNSTILE_SECRET` | Pages | From the Turnstile widget |
-| `SMTP_USER`, `SMTP_PASS` | notifier | The Zoho address, and an app password made for it in Zoho's security settings |
+| `SMTP_PASS` | notifier | An app password made in Zoho's security settings for the address in `notifier/wrangler.jsonc`. Until it is set, emails wait up to 3 days. |
 
 ## Working on it
 
